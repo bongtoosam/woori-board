@@ -320,7 +320,7 @@ const GAPI=(()=>{const KEY='woorivan-gtok';let tok=null,exp=0,tc=null,loading=nu
  async function login(opt){await lib();return new Promise((ok,no)=>{try{if(!tc)tc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT_ID,scope:G_SCOPES,callback:()=>{}});
    tc.callback=r=>{if(r.error){no({code:r.error==='access_denied'?'weblogin_denied':'weblogin',message:r.error});return}tok=r.access_token;sc=r.scope||'';exp=Date.now()+(+r.expires_in||3600)*1000;try{localStorage.setItem(KEY,JSON.stringify({t:tok,exp,sc}))}catch(e){}if(!sc.includes('drive.file')){no({code:'noscope',message:''});return}ok(tok)};
    tc.error_callback=e=>no({code:e&&e.type==='popup_closed'?'weblogin_denied':'weblogin',message:(e&&e.type)||''});
-   tc.requestAccessToken({prompt:has()&&!sc.includes('drive.file')||opt==='consent'?'consent':''})}catch(e){no({code:'weblogin',message:String(e&&e.message||e)})}})}
+   tc.requestAccessToken({prompt:opt==='silent'?'none':has()&&!sc.includes('drive.file')||opt==='consent'?'consent':''})}catch(e){no({code:'weblogin',message:String(e&&e.message||e)})}})}
  function logout(){const t=tok;clear();try{if(t&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(t,()=>{})}catch(e){}}
  async function api(url,opt){if(!has())throw{code:'weblogin'};const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+tok},opt&&opt.headers||{})}));
   if(r.status===401){clear();throw{code:'weblogin'}}
@@ -1681,6 +1681,8 @@ function dsUI(){const box=document.getElementById('dsBox');if(!box)return;
   h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:async e=>{DS.on=e.target.checked;dsSave();if(DS.on){if(!GAPI.drive()){try{await GAPI.login()}catch(er){dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI();return}}dsSync(true)}else{dsErr='';dsUI()}}}),'다른 컴퓨터와 기록 맞추기'),
   on?h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},needLogin?h('button',{class:'btn sm primary',onclick:()=>GAPI.login().then(()=>dsSync(true)).catch(er=>{dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI()})},'🔐 구글 로그인'):h('button',{class:'btn sm',disabled:dsBusy,onclick:()=>dsSync(true)},'지금 동기화')):null,
   stx?h('div',{class:'gcstat priv '+(dsErr?'gcerr':'muted')},h('span',{class:'gcsw'}),h('span',{class:'grow'},stx)):null))}
+if(ROLE==='teacher'&&isWeb()){let autoTry=0;const kick=()=>{if(autoTry||GAPI.drive()||!(DS.on||S.gsAuto))return;autoTry=1;GAPI.login('silent').then(()=>{if(DS.on)dsSync();if(S.gsAuto&&S.students.length&&(!S.gsheet||!S.gsheet.at||Date.now()-S.gsheet.at>20*36e5))exportSheets(true)}).catch(()=>{setTimeout(()=>{autoTry=0},3e5)})};
+ document.addEventListener('pointerdown',()=>setTimeout(kick,0),{passive:true})}
 if(ROLE==='teacher'&&isWeb()){setTimeout(()=>{if(!DS.on)return;if(GAPI.drive())dsSync();else if(!dsAsked){dsAsked=true;toast('구글 드라이브 동기화를 하려면 설정에서 구글 로그인을 눌러 주세요')}},2500);
  let dsLast=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DS.on&&GAPI.drive()&&Date.now()-dsLast>60e3){dsLast=Date.now();dsSync()}})}
 
