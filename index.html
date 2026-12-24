@@ -388,7 +388,10 @@ function gcPanel(){const c=gcCfg();const p=h('div',{class:'panel'},h('h3',null,'
 function applyGcHide(){document.body.classList.toggle('gchide',gcCfg().hideClass!==false)}
 
 const isRed=e=>(e.hol&&!e.obs)||(!e.g&&(/재량\s*휴업|휴업일|성탄절|^\s*크리스마스\s*$|개교\s*기념|대체\s*공휴|공휴일|휴교|쉬는\s*날/.test(e.title||'')||(e.type==='off'&&!/방학/.test(e.title||''))));
-function offDay(ds){const ev=eventsOn(ds);const r=ev.find(isRed);if(r)return r.title||'휴일';if(ev.some(e=>/(\d)\s*교시|종업식|개학식|방학식|졸업식|입학식/.test(e.title||'')))return'';const e=ev.find(e=>e.type==='off');return e?(e.title||'휴일'):''}
+const addD=(ds,n)=>{const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+/* 종업식 다음 날부터 다음 개학(식)까지는 방학: 달력에 방학이 따로 없어도 수업 없음으로 봐요 */
+function afterEnd(ds){for(let i=1;i<=75;i++){const p=addD(ds,-i);if(eventsOn(p).some(e=>/종업식/.test(e.title||'')&&!/방학식/.test(e.title||'')))return'방학';if(eventsOn(p).some(e=>/개학식?|입학식/.test(e.title||'')))return''}return''}
+function offDay(ds){const ev=eventsOn(ds);const r=ev.find(isRed);if(r)return r.title||'휴일';if(ev.some(e=>/졸업식/.test(e.title||'')))return'졸업식';if(ev.some(e=>/(\d)\s*교시|종업식|개학식|방학식|입학식/.test(e.title||'')))return'';const af=afterEnd(ds);if(af)return af;if(ev.some(e=>/(\d)\s*교시|종업식|개학식|방학식|졸업식|입학식/.test(e.title||'')))return'';const e=ev.find(e=>e.type==='off');return e?(e.title||'휴일'):''}
 function cxMatch(ds,txt){const m=String(txt||'').match(/(\d)\s*[-–]\s*(\d)/);if(!m)return'';const k=m[1]+'-'+m[2],a=m[1]+'-*';const e=S.events.find(e=>e.cx&&evHit(e,ds)&&(e.cx.includes(k)||e.cx.includes(a)));return e?'체험학습':''}
 function ttCx(ds,txt,c,i,cut){if(!txt)return null;if(offDay(ds))return null;const cx=cxMatch(ds,txt),sh=cut&&i>=cut;return cx||sh?h('span',{class:'cxl'+(c?' cxs':'')},h('s',null,txt),h('em',null,c?'취소':cx?'현장체험학습 · 수업 취소':'수업 취소')):txt}
 /* 며칠에 걸친 학사 일정(적응기간 등)은 월~금만, 그 사이 휴일·휴업일은 빼고 보여요. 방학 같은 휴업 기간 자체는 그대로 이어서 보여요 */
