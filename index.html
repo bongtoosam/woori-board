@@ -230,7 +230,7 @@ const KEY='woorivan-board-v1';let ROLE='teacher',FRESH=true;try{let r0=sessionSt
 function defaults(){const tt={};for(let d=1;d<=5;d++)tt[d]=Array(7).fill('');return{settings:{school:'',cls:'',teacher:'',periods:[['09:00','09:40'],['09:50','10:30'],['10:40','11:20'],['11:30','12:10'],['13:00','13:40'],['13:50','14:30'],['14:40','15:20']],lunchAfter:4,autoBackup:false},timetable:tt,students:[],events:[],todos:[],todoOrd:1,boxes:[],dashView:{},memos:[{id:uid(),text:'',c:0}],ddays:[],seats:{rows:6,cols:6,pair:true,groups:true,v2:1,grid:[],locked:[],off:[],view:'teacher',mix:false},assignments:[],afterschool:[],buses:[],attendance:{},records:[],sample:false,welcomeHidden:false}}
 function load(){const d=defaults();try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);Object.assign(d,p);d.settings=Object.assign(defaults().settings,p.settings||{});d.seats=Object.assign(defaults().seats,p.seats||{});for(let i=1;i<=5;i++)if(!Array.isArray(d.timetable[i]))d.timetable[i]=Array(7).fill('');if(!Array.isArray(d.boxes))d.boxes=[];if(!d.dashView)d.dashView={};if(d.layout&&!d.layout.rw){const rw={};[['l',['tt','rec']],['c',['cal','att']],['r',['eng','todo','memo']]].forEach(([k,ks])=>{if(Array.isArray(d.layout[k]))ks.forEach((x,i)=>{if(d.layout[k][i])rw[x]=d.layout[k][i]})});d.layout.rw=rw}if((d.tripsV||0)<3){d.events=(d.events||[]).filter(e=>e.g||(!/체험\s*학습\s*주간|현장\s*체험.*주간/.test(e.title||'')&&!['trip-5','trip-6','trip-7'].includes(e.id)));const have=new Set(d.events.map(e=>e.id));[{"id": "trip-0", "date": "2026-11-30", "end": "", "title": "1학년 1반 현장체험학습 (Fun Zone Adventure)", "type": "school", "cx": ["1-1"]}, {"id": "trip-1", "date": "2026-12-02", "end": "", "title": "1학년 4반 현장체험학습 (Fun Zone Adventure)", "type": "school", "cx": ["1-4"]}, {"id": "trip-2", "date": "2026-12-04", "end": "", "title": "1학년 2반 현장체험학습 (Fun Zone Adventure)", "type": "school", "cx": ["1-2"]}, {"id": "trip-3", "date": "2026-12-07", "end": "", "title": "1학년 3반 현장체험학습 (Fun Zone Adventure)", "type": "school", "cx": ["1-3"]}, {"id": "trip-4", "date": "2026-12-09", "end": "", "title": "2학년 현장체험학습 (비엣토피아)", "type": "school", "cx": ["2-*"]}, {"id": "trip-8", "date": "2026-12-16", "end": "", "title": "3학년 1·3반 현장체험학습 (Tini World)", "type": "school", "cx": ["3-1", "3-3"]}, {"id": "trip-9", "date": "2026-12-18", "end": "", "title": "3학년 2·4반 현장체험학습 (Tini World)", "type": "school", "cx": ["3-2", "3-4"]}].forEach(e=>{if(!have.has(e.id))d.events.push(e)});if(!d.events.some(e=>e.id==='short-0106'||(e.date==='2027-01-06'&&/(\d)\s*교시/.test(e.title||''))))d.events.push({id:'short-0106',date:'2027-01-06',end:'',title:'4교시 단축수업',type:'school'});d.tripsV=3}if((d.tripsV||0)<4){d.settings=d.settings||{};d.settings.motto='배움을 심고, 생각을 키워, 나눔을 이루는 우리';d.tripsV=4}if(!d.todoOrd){d.todos=(d.todos||[]).slice().reverse();d.todoOrd=1}}}catch(e){}return d}
 let S=load();let saveT;
-function save(){if(ROLE==='student')return;clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장 공간에 저장하지 못했어요. 설정에서 백업 파일을 받아 두세요.')}autoBackup()},250)}
+function save(){if(ROLE==='student')return;clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장 공간에 저장하지 못했어요. 설정에서 백업 파일을 받아 두세요.')}autoBackup();dsTouch()},250)}
 
 /* 파일(급식표)은 IndexedDB에 */
 const mem=new Map();let dbp;
@@ -339,7 +339,7 @@ const GAPI=(()=>{const KEY='woorivan-gtok';let tok=null,exp=0,tc=null,loading=nu
   if(srv==='Google Drive'&&tool==='create_file'){const b='wb'+Date.now();const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:a.title,mimeType:'application/vnd.google-apps.spreadsheet'})}\r\n--${b}\r\nContent-Type: ${a.contentMimeType||'text/csv'}\r\n\r\n${a.textContent||''}\r\n--${b}--`;
    return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})}
   throw{code:'tool_error',message:'지원하지 않는 요청 '+srv+'/'+tool}}
- return{web:true,has,login,logout,lib,callTool}})();
+ return{web:true,has,login,logout,lib,callTool,api,tok:()=>tok}})();
 const isWeb=()=>!window.claude?.use;
 if(isWeb())setTimeout(()=>{GAPI.lib().catch(()=>{})},1500);
 async function gcNS(){if(GC.ns===undefined)GC.ns=window.claude?.use?await window.claude.use('mcp').catch(()=>null):GAPI;return GC.ns}
@@ -1619,10 +1619,10 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
  const per=h('div',{class:'form'});s.periods.forEach((pp,i)=>per.append(h('div',{class:'row',style:'flex-wrap:nowrap'},h('b',{style:'width:48px;flex:none'},`${i+1}교시`),h('input',{class:'input',type:'time',value:pp[0],style:'width:132px;padding-left:8px;padding-right:6px',onchange:e=>{pp[0]=e.target.value;save()}}),'~',h('input',{class:'input',type:'time',value:pp[1],style:'width:132px;padding-left:8px;padding-right:6px',onchange:e=>{pp[1]=e.target.value;save()}}))));
  per.append(h('label',{class:'row',style:'flex-direction:row;color:var(--ink)'},'점심시간은',h('select',{class:'input',style:'width:90px',onchange:e=>{s.lunchAfter=+e.target.value;save()}},[1,2,3,4,5,6].map(n=>h('option',{value:n,selected:+s.lunchAfter===n},`${n}교시`))),'뒤'));
  g.append(h('div',{class:'panel'},h('h3',null,'교시 시간'),per,h('button',{class:'btn sm',style:'margin-top:8px',onclick:()=>{const b=s.periods[0][0];const dur=40,br=10;let t=toMin(b);s.periods=s.periods.map((_,i)=>{const a=t,e=t+dur;t=e+(i+1===+s.lunchAfter?50:br);const f2=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;return[f2(a),f2(e)]});save();render()}},'1교시부터 40분 수업·10분 쉬는 시간으로 자동 맞추기')));
- const dataP=h('div',{class:'panel',id:'dataPanel'},h('h3',null,'데이터 보관'),h('p',{class:'small',style:'margin-bottom:10px'},'모든 정보(학생 명단·기록·급식표)는 ',h('b',null,'이 컴퓨터 안에'),' 저장돼요. 구글 시트로 내보내기를 누를 때만 구글 드라이브에 사본이 만들어져요. 대신 컴퓨터를 바꾸거나 브라우저 기록을 지우면 사라질 수 있으니 가끔 백업 파일을 받아 두세요.'),
+ const dataP=h('div',{class:'panel',id:'dataPanel'},h('h3',null,'데이터 보관'),h('p',{class:'small',style:'margin-bottom:10px'},'모든 정보(학생 명단·기록·급식표)는 ',h('b',null,'이 컴퓨터 안에'),' 저장돼요. 구글 시트로 내보내기를 누를 때만 구글 드라이브에 사본이 만들어져요. 대신 컴퓨터를 바꾸거나 브라우저 기록을 지우면 사라질 수 있으니 가끔 백업 파일을 받아 두세요.'),h('div',{id:'dsBox',style:'margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)'}),
   h('div',{class:'form'},h('button',{class:'btn primary',onclick:exportBackup},'💾 백업 파일 받기'),h('button',{class:'btn',onclick:()=>{S.layout=null;save();toast('대시보드 칸 크기와 배치를 처음대로 되돌렸어요');render()}},'↺ 대시보드 칸 크기·배치 초기화'),h('button',{class:'btn',onclick:importBackup},'📂 백업 파일 불러오기'),h('div',{id:'desktopBox'}),S.sample?h('button',{class:'btn danger',onclick:()=>ask('예시 데이터를 모두 지울까요? (설정은 그대로)',clearSample,'지우기')},'예시 데이터 지우기'):null,h('button',{class:'btn ghost danger',onclick:()=>ask('정말 모든 데이터를 지울까요? 되돌릴 수 없어요. 먼저 백업을 받아 두세요.',async()=>{S=defaults();save();for(const k of await fkeys())await fdel(k);renderBrand();render();toast('모두 지웠어요')},'모두 지우기')},'처음 상태로 되돌리기')));
  const gsP=h('div',{class:'panel'},h('h3',null,'📊 구글 스프레드시트'),h('div',{id:'gsBox'}));
- g.append(gcPanel(),gsP,boxPanel(),dataP,ttPanel,stuScreenBody());setTimeout(()=>{desktopUI();gsUI()},0);
+ g.append(gcPanel(),gsP,boxPanel(),dataP,ttPanel,stuScreenBody());setTimeout(()=>{desktopUI();gsUI();dsUI()},0);
  const [pc,pp,pgc,pgs,pbox,pdata,ptt,pstu]=[...g.children];
  const jump=id=>{const e=document.getElementById(id);e&&e.scrollIntoView({behavior:'smooth',block:'start'})};
  const sec=(id,title,...kids)=>h('section',{class:'setsec',id},h('h2',{class:'setsec-h'},title),h('div',{class:'setsec-g'},...kids));
@@ -1634,6 +1634,54 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
 function ttPaste(e,p0,d0){const txt=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(txt))return;e.preventDefault();let rows=txt.replace(/\r/g,'').split('\n').filter(r=>r.trim()).map(r=>r.split('\t').map(c=>c.trim()));
  if(rows[0]&&rows[0].some(c=>/^(월|화|수|목|금)/.test(c)))rows=rows.slice(1);if(rows.length&&rows.every(r=>/^(\d+|\d+\s*교시|교시)?$/.test(r[0]||'')&&r.length>1))rows=rows.map(r=>r.slice(1));
  rows.forEach((r,i)=>r.forEach((c,j)=>{const p=p0+i,d=d0+j;if(p<7&&d<=5)S.timetable[d][p]=c}));save();render();toast('시간표를 붙여넣었어요')}
+
+
+/* ========== 구글 드라이브 동기화 (다른 컴퓨터와 기록 맞추기) ========== */
+const DS_NAME='우리반보드-데이터(동기화).json',DS_KEY='woorivan-dsync';
+const DS=(()=>{let m={};try{m=JSON.parse(localStorage.getItem(DS_KEY)||'{}')||{}}catch(e){}return m})();
+const dsSave=()=>{try{localStorage.setItem(DS_KEY,JSON.stringify(DS))}catch(e){}};
+let dsMute=0,dsBusy=false,dsT=null,dsMsg='',dsErr='',dsAsked=false;
+const dsOK=()=>ROLE==='teacher'&&isWeb()&&DS.on;
+function dsTouch(){if(!dsOK()||dsMute)return;DS.lm=Date.now();dsSave();clearTimeout(dsT);dsT=setTimeout(()=>{if(GAPI.has())dsSync()},15000)}
+const dsEmpty=()=>['students','events','todos','boxes','ddays','assignments','afterschool','buses','records'].every(k=>!(S[k]||[]).length)&&!(S.memos||[]).some(m=>m.text)&&!Object.keys(S.attendance||{}).length&&!(S.settings.cls||S.settings.school||S.settings.teacher);
+async function dsFind(){const q=encodeURIComponent(`name='${DS_NAME}' and trashed=false`);const r=await GAPI.api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=5`);return(r.files||[])[0]||null}
+async function dsRead(id){return GAPI.api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)}
+async function dsPush(t0){const data=await backupJSON();const body=`{"mt":${t0},"backup":${data}}`;
+ if(DS.fileId){try{await GAPI.api(`https://www.googleapis.com/upload/drive/v3/files/${DS.fileId}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body})}catch(e){if(e.status===404)DS.fileId=null;else throw e}}
+ if(!DS.fileId){const b='ds'+Date.now();const mp=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:DS_NAME,mimeType:'application/json'})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
+  const r=await GAPI.api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:mp});DS.fileId=r.id}
+ DS.sa=t0;if(!DS.lm)DS.lm=t0;dsSave()}
+async function dsPull(o){dsMute=1;try{await restoreJSON(JSON.stringify(o.backup));DS.sa=o.mt;DS.lm=o.mt;dsSave()}finally{setTimeout(()=>{dsMute=0},1200)}}
+function dsConflict(o){return new Promise(res=>{const when=new Date(o.mt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ modal('기록이 서로 달라요',h('div',null,h('p',null,'구글 드라이브에 저장된 기록(마지막 저장 '+when+')과 이 컴퓨터의 기록이 서로 달라요. 어느 쪽을 쓸까요?'),h('p',{class:'muted small',style:'margin-top:6px'},'고르지 않은 쪽은 새 기록으로 바뀌어요.')),
+  [{label:'나중에',onClick:()=>{res('skip')}},{label:'이 컴퓨터 기록 올리기',onClick:()=>{res('push')}},{label:'드라이브 기록 가져오기',primary:true,onClick:()=>{res('pull')}}])})}
+async function dsSync(manual){if(!dsOK()||dsBusy)return;
+ if(!GAPI.has()){dsErr='구글 로그인이 필요해요';dsUI();return}
+ dsBusy=true;dsErr='';dsUI();
+ try{const t0=Date.now();let f=DS.fileId?{id:DS.fileId}:await dsFind();
+  if(!f){await dsPush(t0);dsMsg='드라이브에 처음 저장했어요'}
+  else{DS.fileId=f.id;let o;try{o=await dsRead(f.id)}catch(e){if(e.status===404){DS.fileId=null;dsSave();f=await dsFind();if(!f){await dsPush(t0);dsMsg='드라이브에 처음 저장했어요';throw 0}DS.fileId=f.id;o=await dsRead(f.id)}else throw e}
+   if(!o||!o.backup)throw new Error('드라이브 파일 형식이 달라요');
+   const remoteNew=o.mt!==DS.sa,localNew=(DS.lm||0)>(DS.sa||0)&&DS.sa!=null;let act='none';
+   if(DS.sa==null){act=dsEmpty()?'pull':await dsConflict(o)}
+   else if(remoteNew&&localNew)act=await dsConflict(o);
+   else if(remoteNew)act='pull';else if(localNew)act='push';
+   if(act==='pull'){await dsPull(o);dsMsg='드라이브 기록을 가져왔어요';toast('드라이브 기록을 가져왔어요')}
+   else if(act==='push'){await dsPush(t0);dsMsg='드라이브에 저장했어요'}
+   else if(act==='skip'){dsMsg='동기화를 미뤘어요'}else dsMsg='최신 상태예요'}
+  DS.at=Date.now();dsSave()}
+ catch(e){if(e!==0){console.warn(e);dsErr=e?.code==='weblogin'?'구글 로그인이 필요해요':e?.code==='forbidden'?'구글 드라이브 허락이 필요해요. 로그인할 때 드라이브 항목에 체크해 주세요':'동기화하지 못했어요: '+String(e?.message||e).slice(0,60)}}
+ finally{dsBusy=false;dsUI()}}
+function dsUI(){const box=document.getElementById('dsBox');if(!box)return;
+ if(!isWeb()){box.replaceChildren(h('p',{class:'muted small'},'☁️ 구글 드라이브 동기화는 설치형 앱(웹 주소로 연 보드)에서 쓸 수 있어요.'));return}
+ const on=!!DS.on;const stx=dsErr||(dsBusy?'동기화 중…':on?(DS.at?`${dsMsg||'동기화됨'} · ${new Date(DS.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:'아직 동기화하지 않았어요'):'');
+ const needLogin=on&&!GAPI.has();
+ box.replaceChildren(h('div',{class:'form'},h('b',{class:'small'},'☁️ 구글 드라이브 동기화'),h('p',{class:'muted small'},'같은 구글 계정으로 로그인하면 다른 컴퓨터에서도 같은 기록을 볼 수 있어요. 내 구글 드라이브에 "'+DS_NAME+'" 파일 하나로 저장돼요.'),
+  h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:async e=>{DS.on=e.target.checked;dsSave();if(DS.on){if(!GAPI.has()){try{await GAPI.login()}catch(er){dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI();return}}dsSync(true)}else{dsErr='';dsUI()}}}),'다른 컴퓨터와 기록 맞추기'),
+  on?h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},needLogin?h('button',{class:'btn sm primary',onclick:()=>GAPI.login().then(()=>dsSync(true)).catch(er=>{dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI()})},'🔐 구글 로그인'):h('button',{class:'btn sm',disabled:dsBusy,onclick:()=>dsSync(true)},'지금 동기화')):null,
+  stx?h('div',{class:'gcstat priv '+(dsErr?'gcerr':'muted')},h('span',{class:'gcsw'}),h('span',{class:'grow'},stx)):null))}
+if(ROLE==='teacher'&&isWeb()){setTimeout(()=>{if(!DS.on)return;if(GAPI.has())dsSync();else if(!dsAsked){dsAsked=true;toast('구글 드라이브 동기화를 하려면 설정에서 구글 로그인을 눌러 주세요')}},2500);
+ let dsLast=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DS.on&&GAPI.has()&&Date.now()-dsLast>60e3){dsLast=Date.now();dsSync()}})}
 
 /* ---------- 백업 ---------- */
 const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
