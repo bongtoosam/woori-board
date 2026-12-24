@@ -311,15 +311,16 @@ const gcOn=()=>gcCfg().on!==false;
 /* ---------- Claude 밖(브라우저·설치형 앱)에서 쓰는 구글 로그인 ---------- */
 const G_CLIENT_ID='21458806843-hh0ob7od2c4u9g6vegkrj93lnbuobbik.apps.googleusercontent.com';
 const G_SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.file';
-const GAPI=(()=>{const KEY='woorivan-gtok';let tok=null,exp=0,tc=null,loading=null;
- try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.exp>Date.now()+6e4){tok=j.t;exp=j.exp}}catch(e){}
+const GAPI=(()=>{const KEY='woorivan-gtok';let tok=null,exp=0,tc=null,loading=null,sc='';
+ try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.exp>Date.now()+6e4){tok=j.t;exp=j.exp;sc=j.sc||''}}catch(e){}
  const has=()=>!!tok&&exp>Date.now()+3e4;
- const clear=()=>{tok=null;exp=0;try{localStorage.removeItem(KEY)}catch(e){}};
+ const drive=()=>has()&&sc.includes('drive.file');
+ const clear=()=>{tok=null;exp=0;sc='';try{localStorage.removeItem(KEY)}catch(e){}};
  const lib=()=>window.google?.accounts?.oauth2?Promise.resolve():(loading||(loading=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>{loading=null;no({code:'weblib'})};document.head.append(sc)})));
- async function login(){await lib();return new Promise((ok,no)=>{try{if(!tc)tc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT_ID,scope:G_SCOPES,callback:()=>{}});
-   tc.callback=r=>{if(r.error){no({code:r.error==='access_denied'?'weblogin_denied':'weblogin',message:r.error});return}tok=r.access_token;exp=Date.now()+(+r.expires_in||3600)*1000;try{localStorage.setItem(KEY,JSON.stringify({t:tok,exp}))}catch(e){}ok(tok)};
+ async function login(opt){await lib();return new Promise((ok,no)=>{try{if(!tc)tc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT_ID,scope:G_SCOPES,callback:()=>{}});
+   tc.callback=r=>{if(r.error){no({code:r.error==='access_denied'?'weblogin_denied':'weblogin',message:r.error});return}tok=r.access_token;sc=r.scope||'';exp=Date.now()+(+r.expires_in||3600)*1000;try{localStorage.setItem(KEY,JSON.stringify({t:tok,exp,sc}))}catch(e){}if(!sc.includes('drive.file')){no({code:'noscope',message:''});return}ok(tok)};
    tc.error_callback=e=>no({code:e&&e.type==='popup_closed'?'weblogin_denied':'weblogin',message:(e&&e.type)||''});
-   tc.requestAccessToken({prompt:''})}catch(e){no({code:'weblogin',message:String(e&&e.message||e)})}})}
+   tc.requestAccessToken({prompt:has()&&!sc.includes('drive.file')||opt==='consent'?'consent':''})}catch(e){no({code:'weblogin',message:String(e&&e.message||e)})}})}
  function logout(){const t=tok;clear();try{if(t&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(t,()=>{})}catch(e){}}
  async function api(url,opt){if(!has())throw{code:'weblogin'};const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+tok},opt&&opt.headers||{})}));
   if(r.status===401){clear();throw{code:'weblogin'}}
@@ -339,13 +340,13 @@ const GAPI=(()=>{const KEY='woorivan-gtok';let tok=null,exp=0,tc=null,loading=nu
   if(srv==='Google Drive'&&tool==='create_file'){const b='wb'+Date.now();const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:a.title,mimeType:'application/vnd.google-apps.spreadsheet'})}\r\n--${b}\r\nContent-Type: ${a.contentMimeType||'text/csv'}\r\n\r\n${a.textContent||''}\r\n--${b}--`;
    return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})}
   throw{code:'tool_error',message:'지원하지 않는 요청 '+srv+'/'+tool}}
- return{web:true,has,login,logout,lib,callTool,api,tok:()=>tok}})();
+ return{web:true,has,drive,login,logout,lib,callTool,api,tok:()=>tok}})();
 const isWeb=()=>!window.claude?.use;
 if(isWeb())setTimeout(()=>{GAPI.lib().catch(()=>{})},1500);
 async function gcNS(){if(GC.ns===undefined)GC.ns=window.claude?.use?await window.claude.use('mcp').catch(()=>null):GAPI;return GC.ns}
 const gpl=r=>r&&r.payload!==undefined?r.payload:r;
-const GC_MSG={needs_reauth:'구글 캘린더 연결이 끊겼어요. claude.ai 설정 → 커넥터에서 Google Calendar를 다시 연결해 주세요.',server_not_connected:'구글 캘린더가 연결되어 있지 않아요. claude.ai 설정 → 커넥터에서 Google Calendar를 연결해 주세요.',selection_required:'구글 캘린더 연결이 여러 개예요. 화면에 뜨는 선택 창에서 하나를 골라 주세요.',approval_required:'보드가 구글 캘린더를 읽으려면 허락이 필요해요.',not_in_manifest:'이 보드에서 구글 캘린더 읽기가 꺼져 있어요.',consent_required:'보드가 구글 캘린더를 읽으려면 허락이 필요해요.',blocked_by_policy:'조직 정책으로 구글 캘린더를 읽을 수 없어요.',nomcp:'구글 일정은 Claude 안에서 보드를 열 때만 보여요 (claude.ai 또는 Claude 데스크톱 앱).',weblogin:'구글에 로그인하면 내 구글 캘린더 일정을 볼 수 있어요.',weblogin_denied:'구글 로그인이 취소됐어요. 다시 로그인해 주세요.',weblib:'구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',forbidden:'구글이 읽기를 허락하지 않았어요. 로그인할 때 캘린더 허용에 체크했는지 확인해 주세요.'};
-const GC_WEB=['weblogin','weblogin_denied','weblib'];
+const GC_MSG={noscope:'드라이브 권한이 빠졌어요. 로그인 창에서 "Google 드라이브" 항목에도 체크하고 계속을 눌러 주세요.',needs_reauth:'구글 캘린더 연결이 끊겼어요. claude.ai 설정 → 커넥터에서 Google Calendar를 다시 연결해 주세요.',server_not_connected:'구글 캘린더가 연결되어 있지 않아요. claude.ai 설정 → 커넥터에서 Google Calendar를 연결해 주세요.',selection_required:'구글 캘린더 연결이 여러 개예요. 화면에 뜨는 선택 창에서 하나를 골라 주세요.',approval_required:'보드가 구글 캘린더를 읽으려면 허락이 필요해요.',not_in_manifest:'이 보드에서 구글 캘린더 읽기가 꺼져 있어요.',consent_required:'보드가 구글 캘린더를 읽으려면 허락이 필요해요.',blocked_by_policy:'조직 정책으로 구글 캘린더를 읽을 수 없어요.',nomcp:'구글 일정은 Claude 안에서 보드를 열 때만 보여요 (claude.ai 또는 Claude 데스크톱 앱).',weblogin:'구글에 로그인하면 내 구글 캘린더 일정을 볼 수 있어요.',weblogin_denied:'구글 로그인이 취소됐어요. 다시 로그인해 주세요.',weblib:'구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',forbidden:'구글이 읽기를 허락하지 않았어요. 로그인할 때 캘린더 허용에 체크했는지 확인해 주세요.'};
+const GC_WEB=['weblogin','weblogin_denied','weblib','noscope'];
 const gcAskable=c=>['approval_required','not_in_manifest','consent_required','upstream_error','server_unavailable','tool_error'].includes(c);
 async function gcCals(force){const ns=await gcNS();if(!ns)throw{code:'nomcp'};if(GC.cals&&!force)return GC.cals;const r=gpl(await ns.callTool(GSRV,'list_calendars',{},{cache:{staleTime:6*36e5,gcTime:7*864e5,refresh:!!force}}));GC.cals=(r?.calendars||[]).map(c=>({id:c.id,name:c.summary||c.id}));for(const x of gcCfg().extra||[])if(!GC.cals.some(c=>c.id===x.id))GC.cals.push({id:x.id,name:x.name||x.id,extra:true});return GC.cals}
 function gcSelected(){const sel=gcCfg().cals;const cs=GC.cals||[];return sel?cs.filter(c=>sel.includes(c.id)):cs}
@@ -1567,7 +1568,7 @@ function gsData(){const L=sorted();const N=s=>/^\d+$/.test(String(s.no||''))?+s.
 const csvOf=rows=>rows.map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');
 let gsBusy=false;
 async function exportSheets(quiet){if(gsBusy)return;const ns=await gcNS();if(!ns){if(!quiet)toast('구글 연결을 쓸 수 없어요. claude.ai에서 이 보드를 열어 주세요.');return}
- if(ns.web&&!ns.has()){if(quiet)return;try{await ns.login()}catch(e){gsErr=GC_MSG[e?.code]||'구글 로그인에 실패했어요';gsUI();toast(gsErr);return}}
+ if(ns.web&&!ns.drive()){if(quiet)return;try{await ns.login()}catch(e){gsErr=GC_MSG[e?.code]||'구글 로그인에 실패했어요';gsUI();toast(gsErr);return}}
  const TB=gsSel();if(!TB.length){if(!quiet)toast('내보낼 탭을 하나 이상 골라 주세요');return}
  gsBusy=true;gsErr='';gsUI('내보내는 중…');const data=gsData();let created=false;
  try{const call=async(srv,tool,args)=>gpl(await ns.callTool(srv,tool,args));
@@ -1590,7 +1591,7 @@ async function exportSheets(quiet){if(gsBusy)return;const ns=await gcNS();if(!ns
 function gsLink(){const inp=h('input',{class:'input',placeholder:'구글 시트 주소(https://docs.google.com/spreadsheets/d/…) 또는 시트 ID'});let close=null;
  const go=async()=>{const v=inp.value.trim();const m=v.match(/\/d\/([A-Za-z0-9_-]{20,})/)||v.match(/^([A-Za-z0-9_-]{25,})$/);if(!m){toast('시트 주소를 다시 확인해 주세요');return}
   const ns=await gcNS();if(!ns){toast('구글 연결을 쓸 수 없어요. claude.ai에서 이 보드를 열어 주세요.');return}
-  if(ns.web&&!ns.has()){try{await ns.login()}catch(e){toast(GC_MSG[e?.code]||'구글 로그인에 실패했어요');return}}
+  if(ns.web&&!ns.drive()){try{await ns.login()}catch(e){toast(GC_MSG[e?.code]||'구글 로그인에 실패했어요');return}}
   try{const r=gpl(await ns.callTool('Google Sheets','get_spreadsheet',{spreadsheetId:m[1],fields:['properties.title','sheets.properties.sheetId','sheets.properties.title']}));const nm=r?.properties?.title||r?.spreadsheet?.properties?.title||r?.content?.properties?.title||'';
    S.gsheet={id:m[1],url:`https://docs.google.com/spreadsheets/d/${m[1]}/edit`,name:nm,at:0};gsErr='';save();toast('시트를 연결했어요');close&&close();gsUI()}
   catch(e){toast(ns.web?'이 방식에서는 보드가 직접 만든 시트만 연결할 수 있어요. 연결하지 않고 "내보내기"를 누르면 새 시트가 만들어져요':'이 시트를 열 수 없어요. 내 구글 계정으로 편집할 수 있는 시트인지 확인해 주세요')}};
@@ -1642,7 +1643,7 @@ const DS=(()=>{let m={};try{m=JSON.parse(localStorage.getItem(DS_KEY)||'{}')||{}
 const dsSave=()=>{try{localStorage.setItem(DS_KEY,JSON.stringify(DS))}catch(e){}};
 let dsMute=0,dsBusy=false,dsT=null,dsMsg='',dsErr='',dsAsked=false;
 const dsOK=()=>ROLE==='teacher'&&isWeb()&&DS.on;
-function dsTouch(){if(!dsOK()||dsMute)return;DS.lm=Date.now();dsSave();clearTimeout(dsT);dsT=setTimeout(()=>{if(GAPI.has())dsSync()},15000)}
+function dsTouch(){if(!dsOK()||dsMute)return;DS.lm=Date.now();dsSave();clearTimeout(dsT);dsT=setTimeout(()=>{if(GAPI.drive())dsSync()},15000)}
 const dsEmpty=()=>['students','events','todos','boxes','ddays','assignments','afterschool','buses','records'].every(k=>!(S[k]||[]).length)&&!(S.memos||[]).some(m=>m.text)&&!Object.keys(S.attendance||{}).length&&!(S.settings.cls||S.settings.school||S.settings.teacher);
 async function dsFind(){const q=encodeURIComponent(`name='${DS_NAME}' and trashed=false`);const r=await GAPI.api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=5`);return(r.files||[])[0]||null}
 async function dsRead(id){return GAPI.api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)}
@@ -1656,7 +1657,7 @@ function dsConflict(o){return new Promise(res=>{const when=new Date(o.mt).toLoca
  modal('기록이 서로 달라요',h('div',null,h('p',null,'구글 드라이브에 저장된 기록(마지막 저장 '+when+')과 이 컴퓨터의 기록이 서로 달라요. 어느 쪽을 쓸까요?'),h('p',{class:'muted small',style:'margin-top:6px'},'고르지 않은 쪽은 새 기록으로 바뀌어요.')),
   [{label:'나중에',onClick:()=>{res('skip')}},{label:'이 컴퓨터 기록 올리기',onClick:()=>{res('push')}},{label:'드라이브 기록 가져오기',primary:true,onClick:()=>{res('pull')}}])})}
 async function dsSync(manual){if(!dsOK()||dsBusy)return;
- if(!GAPI.has()){dsErr='구글 로그인이 필요해요';dsUI();return}
+ if(!GAPI.drive()){dsErr='구글 로그인이 필요해요';dsUI();return}
  dsBusy=true;dsErr='';dsUI();
  try{const t0=Date.now();let f=DS.fileId?{id:DS.fileId}:await dsFind();
   if(!f){await dsPush(t0);dsMsg='드라이브에 처음 저장했어요'}
@@ -1675,13 +1676,13 @@ async function dsSync(manual){if(!dsOK()||dsBusy)return;
 function dsUI(){const box=document.getElementById('dsBox');if(!box)return;
  if(!isWeb()){box.replaceChildren(h('p',{class:'muted small'},'☁️ 구글 드라이브 동기화는 설치형 앱(웹 주소로 연 보드)에서 쓸 수 있어요.'));return}
  const on=!!DS.on;const stx=dsErr||(dsBusy?'동기화 중…':on?(DS.at?`${dsMsg||'동기화됨'} · ${new Date(DS.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:'아직 동기화하지 않았어요'):'');
- const needLogin=on&&!GAPI.has();
+ const needLogin=on&&!GAPI.drive();
  box.replaceChildren(h('div',{class:'form'},h('b',{class:'small'},'☁️ 구글 드라이브 동기화'),h('p',{class:'muted small'},'같은 구글 계정으로 로그인하면 다른 컴퓨터에서도 같은 기록을 볼 수 있어요. 내 구글 드라이브에 "'+DS_NAME+'" 파일 하나로 저장돼요.'),
-  h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:async e=>{DS.on=e.target.checked;dsSave();if(DS.on){if(!GAPI.has()){try{await GAPI.login()}catch(er){dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI();return}}dsSync(true)}else{dsErr='';dsUI()}}}),'다른 컴퓨터와 기록 맞추기'),
+  h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:async e=>{DS.on=e.target.checked;dsSave();if(DS.on){if(!GAPI.drive()){try{await GAPI.login()}catch(er){dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI();return}}dsSync(true)}else{dsErr='';dsUI()}}}),'다른 컴퓨터와 기록 맞추기'),
   on?h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},needLogin?h('button',{class:'btn sm primary',onclick:()=>GAPI.login().then(()=>dsSync(true)).catch(er=>{dsErr=GC_MSG[er?.code]||'구글 로그인에 실패했어요';dsUI()})},'🔐 구글 로그인'):h('button',{class:'btn sm',disabled:dsBusy,onclick:()=>dsSync(true)},'지금 동기화')):null,
   stx?h('div',{class:'gcstat priv '+(dsErr?'gcerr':'muted')},h('span',{class:'gcsw'}),h('span',{class:'grow'},stx)):null))}
-if(ROLE==='teacher'&&isWeb()){setTimeout(()=>{if(!DS.on)return;if(GAPI.has())dsSync();else if(!dsAsked){dsAsked=true;toast('구글 드라이브 동기화를 하려면 설정에서 구글 로그인을 눌러 주세요')}},2500);
- let dsLast=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DS.on&&GAPI.has()&&Date.now()-dsLast>60e3){dsLast=Date.now();dsSync()}})}
+if(ROLE==='teacher'&&isWeb()){setTimeout(()=>{if(!DS.on)return;if(GAPI.drive())dsSync();else if(!dsAsked){dsAsked=true;toast('구글 드라이브 동기화를 하려면 설정에서 구글 로그인을 눌러 주세요')}},2500);
+ let dsLast=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DS.on&&GAPI.drive()&&Date.now()-dsLast>60e3){dsLast=Date.now();dsSync()}})}
 
 /* ---------- 백업 ---------- */
 const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
