@@ -1668,7 +1668,7 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
  const cell=(el,sp,id)=>{el.classList.add('sc','sp'+sp);if(id)el.id=id;return el};
  return h('div',{class:'setpage'},
   h('nav',{class:'setnav'},[['ss-base','🏫 학급 · 시간표'],['ss-view','🖥 화면 설정'],['ss-link','🔗 연동 · 데이터 보관']].map(([id,t])=>h('button',{class:'btn sm',onclick:()=>jump(id)},t))),
-  h('div',{class:'setall'},cell(pc,3,'ss-base'),cell(pp,3),cell(pru,3),cell(pgc,3,'ss-link'),cell(ptt,6),cell(pgs,3),cell(pdata,3),cell(pbox,4,'ss-view'),cell(pstu,8)))}
+  h('div',{class:'setall'},cell(pc,3,'ss-base'),cell(pp,3),cell(pbox,3,'ss-view'),cell(pgc,3,'ss-link'),cell(ptt,6),cell(pgs,3),cell(pdata,3),cell(pru,4),cell(pstu,8)))}
 function ttPaste(e,p0,d0){const txt=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(txt))return;e.preventDefault();let rows=txt.replace(/\r/g,'').split('\n').filter(r=>r.trim()).map(r=>r.split('\t').map(c=>c.trim()));
  if(rows[0]&&rows[0].some(c=>/^(월|화|수|목|금)/.test(c)))rows=rows.slice(1);if(rows.length&&rows.every(r=>/^(\d+|\d+\s*교시|교시)?$/.test(r[0]||'')&&r.length>1))rows=rows.map(r=>r.slice(1));
  rows.forEach((r,i)=>r.forEach((c,j)=>{const p=p0+i,d=d0+j;if(p<7&&d<=5)S.timetable[d][p]=c}));save();render();toast('시간표를 붙여넣었어요')}
