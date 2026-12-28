@@ -1637,12 +1637,21 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
   const on=kisRule();const box=h('div',{class:'panel'},h('h3',null,'학사일정 규칙'),h('p',{class:'muted small'},'달력에 개학식·졸업식·종업식처럼 행사 이름이 들어간 일정이 있는 날은 수업·하교·점심이 달라져요. 그 변화를 학교에 맞게 정해 두세요.'),
    h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:e=>{s.kisRules=e.target.checked;sv()}}),'학사일정 규칙 쓰기'),h('div',{class:'muted small'},'학교 칸에 "호치민"이 들어 있으면 저절로 켜져요.'));
   if(on){const sel=(opts,val,fn)=>h('select',{class:'input',style:'padding:5px 6px;font-size:13px',onchange:e=>fn(e.target.value)},opts.map(([v,t])=>h('option',{value:v,selected:String(val)===String(v)},t)));
-   const rows=h('div',{class:'form',style:'margin-top:8px'});
-   (Array.isArray(s.rules)?s.rules:RULES_DEF).forEach((r,ix)=>rows.append(h('div',{style:'border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px'},
-     h('div',{class:'row'},h('input',{class:'input grow',value:r.k,placeholder:'행사 이름 (예: 종업식)',onchange:e=>{rl()[ix].k=e.target.value.trim();sv()}}),h('button',{class:'btn sm ghost',title:'지우기',onclick:()=>{rl().splice(ix,1);sv()}},'✕')),
-     h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},sel([['0','수업 있음'],['1','수업 없음']],r.none?1:0,v=>{rl()[ix].none=v==='1';sv()}),sel([['0','정상 하교'],...[1,2,3,4,5,6].map(n=>[String(n),n+'교시까지'])],r.end||0,v=>{rl()[ix].end=+v;sv()}),sel([['auto','점심 자동'],['yes','점심 먹어요'],['no','점심 안 먹어요']],r.lunch||'auto',v=>{rl()[ix].lunch=v;sv()})))));
-   box.append(rows,h('button',{class:'btn sm',style:'margin-top:6px',onclick:()=>{rl().push({k:'',none:false,end:0,lunch:'auto'});sv()}},'+ 행사 추가'),
-    h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink);margin-top:8px'},h('input',{type:'checkbox',checked:s.autoVac!==false,onchange:e=>{s.autoVac=e.target.checked;sv()}}),'종업식 다음 날부터 다음 개학까지 "방학"으로 표시'),
+   const list=(Array.isArray(s.rules)?s.rules:RULES_DEF);if(st.ruleSel==null||st.ruleSel>=list.length)st.ruleSel=0;const cur=list[st.ruleSel]||null;
+   const per=r=>Array.isArray(r.per)&&r.per.length?r.per:(r.end>0?Array.from({length:r.end},(_,n)=>n+1):[1,2,3,4,5,6,7]);
+   const chips=h('div',{class:'row',style:'flex-wrap:wrap;gap:6px;margin-top:8px'},list.map((r,ix)=>h('button',{class:'btn sm'+(ix===st.ruleSel?' primary':''),onclick:()=>{st.ruleSel=ix;render()}},r.k||'(이름 없음)')));
+   const nm=h('input',{class:'input',placeholder:'새 행사 이름 (예: 공개수업)',style:'flex:1;min-width:120px'});
+   box.append(h('div',{class:'muted small',style:'margin-top:8px'},'행사를 눌러 고른 다음 아래에서 그날의 교시와 점심을 정해요.'),chips,
+    h('div',{class:'row',style:'gap:6px;margin-top:6px'},nm,h('button',{class:'btn sm',onclick:()=>{const k=nm.value.trim();if(!k){toast('행사 이름을 적어 주세요');return}const l=rl();l.push({k,none:false,end:0,per:[1,2,3,4,5,6,7],lunch:'auto'});st.ruleSel=l.length-1;sv()}},'+ 행사 추가')));
+   if(cur){const ed=h('div',{style:'border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;display:flex;flex-direction:column;gap:10px'});
+    const upd=fn=>{const r=rl()[st.ruleSel];if(!Array.isArray(r.per))r.per=per(r);fn(r);r.end=r.per.length>=7?0:Math.max(...r.per);sv()};
+    const seg=(opts,val,fn)=>h('div',{class:'seg'},opts.map(([v,t])=>h('button',{class:String(val)===String(v)?'on':'',onclick:()=>fn(v)},t)));
+    ed.append(h('div',{class:'row'},h('input',{class:'input grow',value:cur.k,onchange:e=>{rl()[st.ruleSel].k=e.target.value.trim();sv()}}),h('button',{class:'btn sm ghost',title:'이 행사 지우기',onclick:()=>{rl().splice(st.ruleSel,1);st.ruleSel=0;sv()}},'🗑 지우기')),
+     h('div',null,h('div',{class:'muted small',style:'margin-bottom:4px'},'이날 하는 교시 (체크한 교시까지만 해요)'),h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},[1,2,3,4,5,6,7].map(n=>h('label',{style:'display:flex;flex-direction:row;gap:3px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:per(cur).includes(n),onchange:e=>{upd(r=>{const set=new Set(r.per);e.target.checked?set.add(n):set.delete(n);if(!set.size){toast('한 교시는 남겨 주세요');return}r.per=[...set].sort()})}}),n+'교시')))),
+     h('div',{class:'row',style:'gap:8px;flex-wrap:wrap'},h('span',{class:'muted small'},'정규 수업'),seg([['0','해요'],['1','안 해요']],cur.none?1:0,v=>upd(r=>{r.none=v==='1'}))),
+     h('div',{class:'row',style:'gap:8px;flex-wrap:wrap'},h('span',{class:'muted small'},'점심'),seg([['auto','자동'],['yes','있음'],['no','없음']],cur.lunch||'auto',v=>upd(r=>{r.lunch=v}))));
+    box.append(ed)}
+   box.append(h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink);margin-top:8px'},h('input',{type:'checkbox',checked:s.autoVac!==false,onchange:e=>{s.autoVac=e.target.checked;sv()}}),'종업식 다음 날부터 다음 개학까지 "방학"으로 표시'),
     h('div',{class:'muted small'},'"점심 자동"은 마지막 수업이 점심시간 앞이면 점심이 없는 날로 봐요.'));
    const d1=h('input',{type:'date',class:'input'}),d2=h('input',{type:'date',class:'input'});const en=sel([...[1,2,3,4,5,6].map(n=>[String(n),n+'교시까지'])],4,()=>{});const lu=sel([['auto','점심 자동'],['yes','점심 먹어요'],['no','점심 안 먹어요']],'auto',()=>{});
    box.append(h('h4',{style:'margin:14px 0 6px'},'단축수업 기간 넣기'),h('p',{class:'muted small'},'학기 초·말처럼 며칠 동안 단축수업을 하면 기간과 끝나는 교시를 넣어 주세요. 달력에 일정으로 들어가고 그 기간 월~금에 적용돼요.'),
