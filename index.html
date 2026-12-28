@@ -1635,7 +1635,7 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
  const per=h('div',{class:'form'});s.periods.forEach((pp,i)=>per.append(h('div',{class:'row',style:'flex-wrap:nowrap'},h('b',{style:'width:48px;flex:none'},`${i+1}교시`),h('input',{class:'input',type:'time',value:pp[0],style:'width:132px;padding-left:8px;padding-right:6px',onchange:e=>{pp[0]=e.target.value;save()}}),'~',h('input',{class:'input',type:'time',value:pp[1],style:'width:132px;padding-left:8px;padding-right:6px',onchange:e=>{pp[1]=e.target.value;save()}}))));
  per.append(h('label',{class:'row',style:'flex-direction:row;color:var(--ink)'},'점심시간은',h('select',{class:'input',style:'width:90px',onchange:e=>{s.lunchAfter=+e.target.value;save()}},[1,2,3,4,5,6].map(n=>h('option',{value:n,selected:+s.lunchAfter===n},`${n}교시`))),'뒤'));
  g.append(h('div',{class:'panel'},h('h3',null,'교시 시간'),per,h('button',{class:'btn sm',style:'margin-top:8px',onclick:()=>{const b=s.periods[0][0];const dur=40,br=10;let t=toMin(b);s.periods=s.periods.map((_,i)=>{const a=t,e=t+dur;t=e+(i+1===+s.lunchAfter?50:br);const f2=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;return[f2(a),f2(e)]});save();render()}},'1교시부터 40분 수업·10분 쉬는 시간으로 자동 맞추기')));
- g.append((()=>{const sv=()=>{save();render()};const rl=()=>{if(!Array.isArray(s.rules))s.rules=JSON.parse(JSON.stringify(RULES_DEF));return s.rules};
+ const pru=(()=>{const sv=()=>{save();render()};const rl=()=>{if(!Array.isArray(s.rules))s.rules=JSON.parse(JSON.stringify(RULES_DEF));return s.rules};
   const on=kisRule();const box=h('div',{class:'panel'},h('h3',null,'학사일정 규칙'),h('p',{class:'muted small'},'달력에 개학식·졸업식·종업식처럼 행사 이름이 들어간 일정이 있는 날은 수업·하교·점심이 달라져요. 그 변화를 학교에 맞게 정해 두세요.'),
    h('label',{style:'display:flex;flex-direction:row;gap:6px;align-items:center;color:var(--ink)'},h('input',{type:'checkbox',checked:on,onchange:e=>{s.kisRules=e.target.checked;sv()}}),'학사일정 규칙 쓰기'),h('div',{class:'muted small'},'학교 칸에 "호치민"이 들어 있으면 저절로 켜져요.'));
   if(on){const sel=(opts,val,fn)=>h('select',{class:'input',style:'padding:5px 6px;font-size:13px',onchange:e=>fn(e.target.value)},opts.map(([v,t])=>h('option',{value:v,selected:String(val)===String(v)},t)));
@@ -1658,19 +1658,17 @@ function renderSet(){const s=S.settings;const g=h('div',{class:'setgrid'});
    const d1=h('input',{type:'date',class:'input'}),d2=h('input',{type:'date',class:'input'});const en=sel([...[1,2,3,4,5,6].map(n=>[String(n),n+'교시까지'])],4,()=>{});const lu=sel([['auto','점심 자동'],['yes','점심 먹어요'],['no','점심 안 먹어요']],'auto',()=>{});
    box.append(h('h4',{style:'margin:14px 0 6px'},'단축수업 기간 넣기'),h('p',{class:'muted small'},'학기 초·말처럼 며칠 동안 단축수업을 하면 기간과 끝나는 교시를 넣어 주세요. 달력에 일정으로 들어가고 그 기간 월~금에 적용돼요.'),
     h('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},d1,h('span',null,'~'),d2),h('div',{class:'row',style:'flex-wrap:wrap;gap:6px;margin-top:6px'},en,lu,h('button',{class:'btn sm primary',onclick:()=>{if(!d1.value){toast('시작 날짜를 골라 주세요');return}const e={id:uid(),date:d1.value,end:d2.value&&d2.value>d1.value?d2.value:'',title:en.value+'교시 단축수업',type:'school'};if(lu.value!=='auto')e.lunch=lu.value;S.events.push(e);save();render();toast('단축수업 기간을 달력에 넣었어요')}},'넣기')))}
-  return box})());
+  return box})();
  const dataP=h('div',{class:'panel',id:'dataPanel'},h('h3',null,'데이터 보관'),h('p',{class:'small',style:'margin-bottom:10px'},'모든 정보(학생 명단·기록·급식표)는 ',h('b',null,'이 컴퓨터 안에'),' 저장돼요. 구글 시트로 내보내기를 누를 때만 구글 드라이브에 사본이 만들어져요. 대신 컴퓨터를 바꾸거나 브라우저 기록을 지우면 사라질 수 있으니 가끔 백업 파일을 받아 두세요.'),h('div',{id:'dsBox',style:'margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)'}),
   h('div',{class:'form'},h('button',{class:'btn primary',onclick:exportBackup},'💾 백업 파일 받기'),h('button',{class:'btn',onclick:()=>{S.layout=dashN()===3?null:{n:dashN()};if(S.layoutSaved)delete S.layoutSaved[dashN()];save();toast('대시보드 칸 크기와 배치를 처음대로 되돌렸어요');render()}},'↺ 대시보드 칸 크기·배치 초기화'),h('button',{class:'btn',onclick:importBackup},'📂 백업 파일 불러오기'),h('div',{id:'desktopBox'}),S.sample?h('button',{class:'btn danger',onclick:()=>ask('예시 데이터를 모두 지울까요? (설정은 그대로)',clearSample,'지우기')},'예시 데이터 지우기'):null,h('button',{class:'btn ghost danger',onclick:()=>ask('정말 모든 데이터를 지울까요? 되돌릴 수 없어요. 먼저 백업을 받아 두세요.',async()=>{S=defaults();save();for(const k of await fkeys())await fdel(k);renderBrand();render();toast('모두 지웠어요')},'모두 지우기')},'처음 상태로 되돌리기')));
  const gsP=h('div',{class:'panel'},h('h3',null,'📊 구글 스프레드시트'),h('div',{id:'gsBox'}));
  g.append(gcPanel(),gsP,boxPanel(),dataP,ttPanel,stuScreenBody());setTimeout(()=>{desktopUI();gsUI();dsUI()},0);
  const [pc,pp,pgc,pgs,pbox,pdata,ptt,pstu]=[...g.children];
  const jump=id=>{const e=document.getElementById(id);e&&e.scrollIntoView({behavior:'smooth',block:'start'})};
- const sec=(id,title,...kids)=>h('section',{class:'setsec',id},h('h2',{class:'setsec-h'},title),h('div',{class:'setsec-g'},...kids));
+ const cell=(el,sp,id)=>{el.classList.add('sc','sp'+sp);if(id)el.id=id;return el};
  return h('div',{class:'setpage'},
   h('nav',{class:'setnav'},[['ss-base','🏫 학급 · 시간표'],['ss-view','🖥 화면 설정'],['ss-link','🔗 연동 · 데이터 보관']].map(([id,t])=>h('button',{class:'btn sm',onclick:()=>jump(id)},t))),
-  sec('ss-base','🏫 학급 · 시간표',h('div',{class:'setbase'},pc,pp,ptt)),
-  sec('ss-view','🖥 화면 설정',pbox,pstu),
-  sec('ss-link','🔗 연동 · 데이터 보관',h('div',{class:'setrow3'},pgc,pgs,pdata)))}
+  h('div',{class:'setall'},cell(pc,3,'ss-base'),cell(pp,3),cell(pru,3),cell(pgc,3,'ss-link'),cell(ptt,6),cell(pgs,3),cell(pdata,3),cell(pbox,4,'ss-view'),cell(pstu,8)))}
 function ttPaste(e,p0,d0){const txt=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(txt))return;e.preventDefault();let rows=txt.replace(/\r/g,'').split('\n').filter(r=>r.trim()).map(r=>r.split('\t').map(c=>c.trim()));
  if(rows[0]&&rows[0].some(c=>/^(월|화|수|목|금)/.test(c)))rows=rows.slice(1);if(rows.length&&rows.every(r=>/^(\d+|\d+\s*교시|교시)?$/.test(r[0]||'')&&r.length>1))rows=rows.map(r=>r.slice(1));
  rows.forEach((r,i)=>r.forEach((c,j)=>{const p=p0+i,d=d0+j;if(p<7&&d<=5)S.timetable[d][p]=c}));save();render();toast('시간표를 붙여넣었어요')}
@@ -1968,8 +1966,10 @@ ul.cxl{display:block!important;list-style:none;margin:8px 0 0;padding:0}ul.cxl>l
 .setnav{display:flex;gap:8px;flex-wrap:wrap}
 .setsec-h{font-size:17px;font-weight:800;margin:0 0 12px;padding:0 0 8px;border-bottom:2px solid var(--line,#e6dfd0)}
 .setsec-g{display:flex;flex-direction:column;gap:14px}
-.setpage .panel{margin:0!important;grid-column:auto!important}
+.setpage .panel{margin:0!important}.setpage .panel:not(.sc){grid-column:auto!important}
 .setrow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:stretch}
+.setall{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch}.setall>.sc{box-sizing:border-box;min-width:0;margin:0!important}.setall>.sp3{grid-column:span 3!important}.setall>.sp6{grid-column:span 6!important}.setall>.sp4{grid-column:span 4!important}.setall>.sp8{grid-column:span 8!important}
+@media (max-width:1400px){.setall>.sp3{grid-column:span 6!important}.setall>.sp4{grid-column:span 12!important}.setall>.sp8{grid-column:span 12!important}}@media (max-width:1100px){.setall>.sp3,.setall>.sp6,.setall>.sp4,.setall>.sp8{grid-column:1/-1!important}}
 .setrow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
 .setrow2>.panel,.setrow3>.panel{height:100%;box-sizing:border-box}
 .per2{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}.per2>label.row{grid-column:1/-1}
